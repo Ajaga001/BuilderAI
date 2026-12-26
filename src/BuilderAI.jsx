@@ -720,6 +720,35 @@ const ResultsStage = ({ result, blueprintUrl, onReset }) => {
   const low = result.total_cost_low;
   const high = result.total_cost_high;
 
+  // Nothing to take off — usually the upload wasn't a plan sheet. Say so plainly
+  // instead of rendering an empty takeoff.
+  if (materials.length === 0 && steps.length === 0) {
+    return (
+      <div style={{ maxWidth: 680, margin: "0 auto", padding: "70px 20px", textAlign: "center" }}>
+        <p style={{ fontFamily: FONT.head, fontSize: 30, letterSpacing: "0.08em", margin: "0 0 14px", color: C.orange }}>
+          NOTHING TO TAKE OFF
+        </p>
+        <p style={{ fontSize: 16, lineHeight: 1.65, color: C.lineDim, margin: "0 0 10px" }}>
+          {result.summary || "That image didn't contain a construction plan this could read."}
+        </p>
+        <p style={{ fontSize: 14.5, color: C.lineDim, margin: "0 0 28px" }}>
+          Upload a photo or scan of a plan sheet — a floor plan, foundation plan, elevation or
+          section — with the drawing filling the frame.
+        </p>
+        {blueprintUrl && (
+          <img
+            src={blueprintUrl}
+            alt="What was uploaded"
+            style={{ maxWidth: 240, maxHeight: 200, objectFit: "contain", border: `1px solid ${C.panelEdge}`, padding: 6, marginBottom: 28 }}
+          />
+        )}
+        <div>
+          <Btn kind="primary" onClick={onReset}>Try another image</Btn>
+        </div>
+      </div>
+    );
+  }
+
   const facts = [
     ["Type", result.project_type],
     ["Footprint", result.dimensions?.description],
