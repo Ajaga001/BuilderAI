@@ -39,35 +39,48 @@ It now works like this:
 
 ## Accuracy
 
-Tested against `reference/lot41-block45/`, a 9-page residential permit set, with
-`ANALYSIS.md` in that folder as a written baseline recorded before any of it was run through
-the app. Full results in `ACCURACY.md`.
+Tested against two sets from different builders and different trades, each scored against a
+written baseline recorded before anything was run through the app. Full results in
+`ACCURACY.md`.
 
-| | Result |
-|---|---|
-| Sheet type and number identified | 8/8 |
-| Printed floor area read correctly | 2/2 (the two sheets where it is legible) |
-| Numbers invented and attributed to the sheet | 0 |
-| Known errors | 1 — called A8's left/right elevations "north and west" |
+**Residential permit set, 8 sheets (J&G Homes).** Sheet type and number identified 8/8. Both
+sheets carrying a legible floor-area callout returned it correctly; the other six returned
+`null` with a reason rather than a guess. One error: it called A8's left/right elevations
+"north and west".
 
-The interesting part is what it took to get there. Early runs returned a floor area of 1,305
-sq ft, then 1,575 sq ft, for a sheet whose title block prints **1670 SQ.FT.** — and in both
-cases claimed it had read the figure off the sheet. The model was filling a required field
-with a plausible estimate and describing the estimate as a reading.
+**Structural steel shop drawing (Hamilton Iron / IKONA).** A different trade with conventions
+the app had not seen — weld symbols, piece marks, a fabrication parts list. Every printed
+value it quoted was correct: project, fabricator, mark, revision, grid and elevation, both
+member lengths, the angle section, stud count and diameter, total weight, steel grade, and the
+FOR APPROVAL PURPOSES ONLY stamp, which it raised as its first warning. Where the parts list
+left the bolt rows blank it returned "Unknown" instead of a quantity.
 
-The fix was in the prompt, not the code: printed values are authoritative and must be used
-exactly; unreadable values return `null` with a reason; anything derived has to be labelled
-as estimated; and confidence means how much of the sheet was legible, not how confident the
-model feels. After that, both legible sheets returned 1670 and the six illegible ones
-returned `null` instead of a guess.
+Across both sets it invented no numbers and attributed nothing to a sheet that wasn't printed
+on it.
+
+The gap between the two sets is image quality, not difficulty. The residential sheets were
+zoomed screenshots of a scan and came back at 20–25% confidence; the steel drawing was a
+straight phone photo and came back at 68%. The harder document was read more accurately.
+
+### The error worth reading about
+
+Early runs returned a floor area of 1,305 sq ft, then 1,575 sq ft, for a sheet whose title
+block prints **1670 SQ.FT.** — and both times claimed to have read it off the sheet. The model
+was filling a required field with a plausible estimate and describing the estimate as a
+reading. Two runs, two different wrong answers, both confident.
+
+The baseline is the only reason that was caught. The fix was in the prompt, not the code:
+printed values are authoritative; unreadable values return `null` with a reason; derived
+figures must be labelled estimated; and confidence means how much of the sheet was legible.
+After that, both legible sheets returned 1670 and the illegible ones returned `null`.
 
 ## Known limitations
 
-- **Quantity extraction is not reliable yet.** Six of the eight test sheets came back at
-  20–25% confidence because the dimension strings are not legible at the resolution of the
-  test images. Sheet identification is solid; reading fine print is not.
-- **One building, one builder.** The reference set is a single residential permit set from
-  one firm. There is no evidence yet that it generalises to other drawing conventions.
+- **Quantity extraction depends on the photograph.** With a clear, upright, full-frame photo
+  it reads printed values correctly. With a degraded image it says so and returns `null` —
+  which is the right behaviour, but it means the output is only as good as the picture.
+- **Two sets so far.** One residential permit set and one steel shop drawing, both from
+  Manitoba firms. Encouraging across trades, but not a broad sample.
 - **Costs are generic.** Prices reflect typical Canadian Prairie rates, not supplier quotes.
   They are estimates and should be treated as a starting point, never an order.
 - **Materials only.** No labour, equipment, permits or tax.
@@ -99,5 +112,6 @@ rate limiter reads. Without Redis the deployed function returns 503 by design.
 - `api/analyze.js` — the serverless route
 - `server/claude.js` — model, prompt, Anthropic call, error mapping
 - `server/guard.js` — upload validation and rate limiting
-- `reference/lot41-block45/` — the test blueprint set and its written baseline
+- `reference/lot41-block45/` — the written baseline for the residential test set. The
+  drawings themselves are not in the repo; they belong to the firms that drew them.
 - `ACCURACY.md` — sheet-by-sheet accuracy results

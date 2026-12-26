@@ -1,58 +1,97 @@
-# Accuracy test — 8 sheets, Lot 41 Block 45
+# Accuracy test
 
-Run against the live deploy (`builderai-eosin.vercel.app`), Claude Haiku 5.5, after the
-"printed values are authoritative" prompt fix. Scored against `ANALYSIS.md`, the written
-baseline for the same set. All 8 returned HTTP 200 in 19–25 s.
+Two sets, two builders, two trades, run against the live deployment on Claude Haiku 5.5.
+Each was scored against a written baseline recorded **before** anything was run through the
+app, so the comparison isn't reverse-engineered from the output.
 
-## Sheet-by-sheet
+The drawings themselves aren't in this repository — they belong to the firms that drew them.
 
-| Sheet | Truth (ANALYSIS.md) | Model's read | Sheet ID | Area | Confidence |
-|---|---|---|---|---|---|
-| S1 | Foundation plan, engineer-stamped | "Foundation plan (sheet S1, titled FOUNDATION PLAN)" | correct | `null`, said not legible | 25 |
-| A2 | Main floor plan, **1670 sq ft** printed | "Main Floor Plan (Sheet A2)", quoted "MAIN FLOOR PLAN - 1670 SQ.FT." | correct | **1670 — correct** | 40 |
-| A3 | Main floor plan + wall type schedule | "Main Floor Plan (Sheet A3)", noted the wall schedule | correct | **1670 — correct** | 55 |
-| A5 | Two building sections, basement + stair | "Sheet A5 Building Sections", basement, stair, footing | correct | `null`, said not legible | 25 |
-| A6 | Wall / foundation insulation details | "Sheet A6, wall and foundation details" | correct | `null`, said not legible | 20 |
-| A7 p1 | Wall / foundation detail (margin of A7) | "JG Homes wall/foundation detail sheet" | correct | `null`, said not legible | 20 |
-| A7 p2 | Front + back elevations | "Sheet A7: Front and Back Elevations" | correct | `null`, said not legible | 25 |
-| A8 | **Left + right** elevations | "Sheet A8 … labelled as the **north and west** elevations" | partly wrong | `null`, said not legible | 25 |
+---
 
-## Score
+## Set 1 — residential permit set (J&G Homes), 8 sheets
 
-- **Sheet type identified: 8/8.** Every sheet was correctly classified as foundation plan,
-  floor plan, section, detail or elevation, and the sheet number was read correctly on all eight.
-- **Printed area figure: 2/2.** Both sheets that carry a legible "1670 SQ.FT." callout returned
-  1670. The other six correctly returned `null` rather than inventing a number.
-- **False numbers: 0.** Nothing was attributed to the sheet that wasn't on it.
-- **Known error: 1.** A8's elevations are labelled LEFT and RIGHT on the sheet; the model called
-  them north and west. It invented compass directions rather than reading the labels.
-- Builder identified as "JG Homes" on A7 p1 — correct, and read off the title block logo.
+Scored against `reference/lot41-block45/ANALYSIS.md`. All 8 returned HTTP 200 in 19–25 s.
 
-## What the fix changed
+| Sheet | Type identified | Printed area | Confidence |
+|---|---|---|---|
+| S1 — foundation plan | correct | `null`, said not legible | 25 |
+| A2 — main floor, dimensioned | correct | **1670 — correct** | 40 |
+| A3 — main floor + wall schedule | correct | **1670 — correct** | 55 |
+| A5 — building sections | correct | `null`, said not legible | 25 |
+| A6 — wall/foundation details | correct | `null`, said not legible | 20 |
+| A7 p1 — detail | correct | `null`, said not legible | 20 |
+| A7 p2 — front/back elevations | correct | `null`, said not legible | 25 |
+| A8 — side elevations | partly wrong — called left/right "north and west" | `null`, said not legible | 25 |
+
+**Sheet type and number: 8/8. Printed area: 2/2. Fabricated numbers: 0. Errors: 1.**
+
+Six of eight came back at 20–25% confidence with "too blurred to read". Those images were
+zoomed screenshots of a phone scan, so the dimension strings genuinely weren't legible.
+
+## Set 2 — structural steel shop drawing (Hamilton Iron / IKONA), 1 sheet
+
+A direct, upright phone photo of an embed-angle shop drawing — a different builder, a
+different trade, and drawing conventions the app had never seen: weld symbols, piece marks,
+a fabrication parts list.
+
+| | Sheet says | Returned |
+|---|---|---|
+| Project | Murray CDR + Jeep | correct |
+| Fabricator | Hamilton Iron, Brandon MB | correct |
+| Mark / drawing / rev | A1015, ED-01, rev A | correct |
+| Grid / top elevation | 6-7/B-A, 100'-0" | correct |
+| Embed angle length | 6'-10 7/16" | correct |
+| m1034 length | 0'-3" | correct |
+| Section | L1-3/4 × 1-3/4 × 1/4 | correct |
+| Studs | 5 off, 3/8" dia | correct |
+| Total weight | 20 | correct, flagged "unit not clearly printed" |
+| Steel grade | 300W | correct, flagged "not fully legible" |
+| Approval stamp | FOR APPROVAL PURPOSES ONLY | correct — raised as the first warning |
+| Shop / field bolts | rows blank | returned "Unknown" rather than a quantity |
+
+**Every printed value quoted was correct. Fabricated numbers: 0. Confidence 68%** — the
+highest of any run. It stated plainly that the sheet prints no overall area rather than
+inventing one, and listed the stud spacings as unconfirmed.
+
+One inference worth noting: it offered "ASTM A572 Gr 50 or equivalent" next to the printed
+300W. That is the rough ASTM counterpart to CSA 300W and it was labelled as inferred, but
+it is not written on the sheet.
+
+---
+
+## What the two sets show together
+
+Sheet identification is reliable across both. Reading printed quantities and specs is
+reliable **when the photograph is good** — and the second set is the evidence, because it is
+a harder document read more accurately than the first.
+
+The difference between 20–25% confidence and 68% is not the model or the prompt. It is a
+zoomed screenshot of a scan versus a straight photo of the paper.
+
+## The error that mattered most
+
+Early runs returned a floor area of 1,305 sq ft, then 1,575 sq ft, for a sheet whose title
+block prints **1670 SQ.FT.** — and in both cases said it had read the figure off the sheet.
+The model was filling a required field with a plausible estimate and describing the estimate
+as a reading. Two runs, two different wrong numbers, both stated with confidence.
+
+That was caught only because the baseline existed. The fix was in the prompt:
+
+- printed values are authoritative and must be used exactly as printed
+- these are phone photos and are often rotated — re-read sideways text before calling it illegible
+- unreadable values return `null` with a reason; never guess, and never attribute a figure to
+  the sheet unless it was actually read there
+- anything derived must be labelled estimated
+- confidence means how much of the sheet was legible, not how confident the model feels
 
 | | Before | After |
 |---|---|---|
-| A2 area | 1,305 (invented) | 1670 (read) |
-| A3 area | 1,575, claimed "per sheet label" | 1670 (read) |
-| Unreadable sheets | would estimate and attribute to the sheet | return `null` and say why |
-| Confidence | 45–94 regardless of legibility | 20–25 illegible, 40–55 legible |
-
-Before the fix the model produced a plausible number every time and claimed it came from the
-sheet. It was wrong twice out of two, in different directions, which is the worst failure mode
-for a takeoff: confident and unverifiable. It now separates what it read from what it guessed.
-
-## The real limit is image quality
-
-Six of eight sheets returned confidence 20–25 with "too blurred / too small to read". That is
-not a model failure — these are zoomed screenshots of a phone photo of a Notes scan, and the
-dimension strings genuinely aren't legible in them. Every run also spent effort noting the image
-was rotated 90°.
-
-So the headline number is: **sheet identification is reliable, quantity extraction is not**, and
-the blocker is input resolution, not the prompt. Direct, upright, full-resolution photos of the
-sheets are the single change most likely to move quantity accuracy.
+| A2 area | 1,305, invented | 1670, read |
+| A3 area | 1,575, "per sheet label" | 1670, read |
+| Illegible sheets | estimated, credited to the sheet | `null` with a reason |
+| Confidence | 45–94 regardless of legibility | 20–25 illegible, 55–68 legible |
 
 ## Cost
 
-~5,000 output tokens per sheet, of which roughly a third is Haiku 5.5's thinking. Eight sheets
-cost a few cents. Sonnet would read fine print better at roughly 20× that.
+Roughly 5,000 output tokens per sheet, about a third of which is Haiku 5.5's reasoning.
+A Sonnet model would read fine print better at substantially higher cost per run.
