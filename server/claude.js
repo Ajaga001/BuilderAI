@@ -13,7 +13,7 @@ JSON structure (fill every field):
   "project_type":    "string — e.g. Foundation, Framing, Deck, Garage, Addition",
   "summary":         "string — 2-3 sentences describing what was analyzed",
   "dimensions": {
-    "description":   "string — e.g. 24 ft × 32 ft footprint",
+    "description":   "string — quote the sheet's own wording when it states a size, e.g. 'MAIN FLOOR PLAN — 1670 SQ.FT. (printed on sheet)'; otherwise say what you measured off the drawing and that it is estimated",
     "area_sqft":     number or null
   },
   "materials": [
@@ -41,12 +41,18 @@ JSON structure (fill every field):
   "confidence": number
 }
 
+Reading the sheet:
+- Printed text wins. Title-block callouts, area labels, dimension strings, room tags and schedules are the drawing's own statements — read them and use them exactly as printed. Never replace a printed number with one you worked out yourself.
+- Before deciding a label is unreadable, look again at any orientation: these are usually phone photos, often rotated 90 or 180 degrees, and the text runs sideways.
+- If you cannot read a value, set it to null and say so plainly. Never guess a number, and never attribute a figure to the sheet, a label or a title block unless you actually read it there.
+- Any figure you derived yourself must be called estimated, in the field where it appears.
+
 Rules:
 - Include 6-14 distinct materials grouped by category
 - Include 5-10 steps in logical build sequence
 - Provide 2-5 warnings covering code compliance, safety, and common mistakes
 - Cost estimates should reflect current Canadian Prairie pricing (Manitoba/Saskatchewan)
-- confidence is 0-100 based on blueprint/photo clarity
+- confidence is 0-100: how much of the sheet you could actually read, not how sure you are of your trade knowledge. Lower it when the printed values were illegible.
 - If the images are not a construction site/blueprint, set project_type to "Unknown" and explain in summary`;
 
 let client;
