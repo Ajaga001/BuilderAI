@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect, Fragment } from "react";
+import ConcreteCalculator from "./ConcreteCalculator.jsx";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // DESIGN TOKENS — blueprint paper, job-site safety colours
 // ═══════════════════════════════════════════════════════════════════════════════
-const C = {
+export const C = {
   paper: "#0A2540",       // blueprint blue
   paperDeep: "#071A2C",
   panel: "#0E3052",
@@ -16,7 +17,7 @@ const C = {
   green: "#4ADE80",
 };
 
-const FONT = {
+export const FONT = {
   // Condensed industrial for headings, true mono for every number on screen.
   head: "'Barlow Condensed', 'Arial Narrow', sans-serif",
   body: "'Barlow', system-ui, sans-serif",
@@ -47,13 +48,11 @@ const GlobalStyles = () => (
     }
     .num { font-family: ${FONT.mono}; font-variant-numeric: tabular-nums; }
     button { font-family: inherit; }
-    button:focus-visible, [tabindex]:focus-visible {
+    button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
       outline: 2px solid ${C.yellow};
       outline-offset: 2px;
     }
     @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
-
-    @media (max-width: 719px) { .hide-narrow { display: none; } }
 
     @media print {
       .no-print { display: none !important; }
@@ -141,7 +140,7 @@ async function analyzeBuilderProject({ sitePhotoDataUrl, blueprintDataUrl, onPro
 // ═══════════════════════════════════════════════════════════════════════════════
 // SHARED BITS
 // ═══════════════════════════════════════════════════════════════════════════════
-const Rule = ({ label }) => (
+export const Rule = ({ label }) => (
   <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "28px 0 14px" }}>
     <span
       style={{
@@ -159,7 +158,7 @@ const Rule = ({ label }) => (
   </div>
 );
 
-const Btn = ({ kind = "primary", children, style, ...props }) => {
+export const Btn = ({ kind = "primary", children, style, ...props }) => {
   const kinds = {
     primary: { background: C.yellow, color: C.paperDeep, border: `1px solid ${C.yellow}` },
     hazard: { background: C.orange, color: "#180A00", border: `1px solid ${C.orange}` },
@@ -193,7 +192,7 @@ const Btn = ({ kind = "primary", children, style, ...props }) => {
 };
 
 // Corner ticks — the drafting-sheet frame, used on the blueprint stage.
-const Ticks = () => (
+export const Ticks = () => (
   <>
     {[
       { top: -1, left: -1, borderTop: `2px solid ${C.yellow}`, borderLeft: `2px solid ${C.yellow}` },
@@ -209,46 +208,66 @@ const Ticks = () => (
 // ═══════════════════════════════════════════════════════════════════════════════
 // HEADER
 // ═══════════════════════════════════════════════════════════════════════════════
-const Header = ({ onReset, showReset }) => (
-  <header
-    className="no-print"
-    style={{
-      borderBottom: `1px solid ${C.panelEdge}`,
-      padding: "14px 20px",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 16,
-      background: `${C.paperDeep}D9`,
-      position: "sticky",
-      top: 0,
-      zIndex: 20,
-      backdropFilter: "blur(6px)",
-    }}
-  >
-    <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+const VIEWS = [["takeoff", "Blueprint takeoff"], ["concrete", "Concrete calculator"]];
+
+const Header = ({ view, onView, onReset, showReset }) => {
+  const narrow = useNarrow(720);
+  return (
+    <header
+      className="no-print"
+      style={{
+        borderBottom: `1px solid ${C.panelEdge}`,
+        padding: "14px 20px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: narrow ? "10px 16px" : 16,
+        background: `${C.paperDeep}D9`,
+        position: "sticky",
+        top: 0,
+        zIndex: 20,
+        backdropFilter: "blur(6px)",
+      }}
+    >
       <span style={{ fontFamily: FONT.head, fontSize: 25, fontWeight: 700, letterSpacing: "0.07em" }}>
         BUILDER<span style={{ color: C.yellow }}>AI</span>
       </span>
-      <span
-        className="num hide-narrow"
-        style={{ fontSize: 10.5, color: C.lineDim, letterSpacing: "0.14em", textTransform: "uppercase" }}
+      {/* On a phone the tabs take their own row under the logo and reset button. */}
+      <nav
+        aria-label="Tools"
+        style={{ display: "flex", gap: 8, ...(narrow ? { order: 1, flexBasis: "100%" } : { marginLeft: "auto" }) }}
       >
-        Blueprint Takeoff
-      </span>
-    </div>
-    {showReset && (
-      <Btn kind="ghost" onClick={onReset} style={{ padding: "8px 14px", fontSize: 13 }}>
-        New takeoff
-      </Btn>
-    )}
-  </header>
-);
+        {VIEWS.map(([key, label]) => (
+          <Btn
+            key={key}
+            kind="ghost"
+            aria-current={view === key ? "page" : undefined}
+            onClick={() => onView(key)}
+            style={{
+              padding: narrow ? "10px 6px" : "8px 14px",
+              fontSize: 13,
+              ...(narrow && { flex: 1, letterSpacing: "0.05em" }),
+              ...(view === key && { color: C.yellow, border: `1px solid ${C.yellow}` }),
+            }}
+          >
+            {label}
+          </Btn>
+        ))}
+      </nav>
+      {showReset && (
+        <Btn kind="ghost" onClick={onReset} style={{ padding: "8px 14px", fontSize: 13 }}>
+          New takeoff
+        </Btn>
+      )}
+    </header>
+  );
+};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // CAPTURE — blueprint is required and shown large; site photo is optional
 // ═══════════════════════════════════════════════════════════════════════════════
-const CaptureStage = ({ onAnalyzed }) => {
+const CaptureStage = ({ active, onAnalyzed }) => {
   const [blueprintUrl, setBlueprintUrl] = useState(null);
   const [blueprintName, setBlueprintName] = useState("");
   const [siteUrl, setSiteUrl] = useState(null);
@@ -298,6 +317,11 @@ const CaptureStage = ({ onAnalyzed }) => {
   }, [cameraOpen]);
 
   useEffect(() => stopCamera, []);
+
+  // Don't leave the camera running behind the other tab.
+  useEffect(() => {
+    if (!active) setCameraOpen(false);
+  }, [active]);
 
   const takeShot = () => {
     const video = videoRef.current;
@@ -587,7 +611,7 @@ const Td = ({ children, align = "left", mono, dim, style }) => (
 
 // A takeoff where you can't see quantity and cost without scrolling sideways is
 // useless on a phone, so narrow screens get stacked cards instead of a table.
-function useNarrow(px = 720) {
+export function useNarrow(px = 720) {
   const [narrow, setNarrow] = useState(
     typeof window !== "undefined" ? window.innerWidth < px : false
   );
@@ -912,6 +936,15 @@ const ResultsStage = ({ result, blueprintUrl, onReset }) => {
 export default function BuilderAI() {
   const [result, setResult] = useState(null);
   const [blueprintUrl, setBlueprintUrl] = useState(null);
+  const [view, setView] = useState("takeoff");
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+  // Show new results from the top, unless they arrived while the calculator was open.
+  useEffect(() => {
+    if (result && view === "takeoff") window.scrollTo(0, 0);
+  }, [result]);
 
   const reset = () => {
     setResult(null);
@@ -922,18 +955,25 @@ export default function BuilderAI() {
     <>
       <GlobalStyles />
       <div className="grid-bg" style={{ minHeight: "100vh" }}>
-        <Header onReset={reset} showReset={!!result} />
-        {result ? (
-          <ResultsStage result={result} blueprintUrl={blueprintUrl} onReset={reset} />
-        ) : (
-          <CaptureStage
-            onAnalyzed={(r, url) => {
-              setResult(r);
-              setBlueprintUrl(url);
-              window.scrollTo(0, 0);
-            }}
-          />
-        )}
+        <Header view={view} onView={setView} onReset={reset} showReset={!!result && view === "takeoff"} />
+        {/* Both views stay mounted, so switching never loses an upload, a running
+            analysis or a half-filled calculator. */}
+        <main hidden={view !== "takeoff"}>
+          {result ? (
+            <ResultsStage result={result} blueprintUrl={blueprintUrl} onReset={reset} />
+          ) : (
+            <CaptureStage
+              active={view === "takeoff"}
+              onAnalyzed={(r, url) => {
+                setResult(r);
+                setBlueprintUrl(url);
+              }}
+            />
+          )}
+        </main>
+        <main hidden={view !== "concrete"}>
+          <ConcreteCalculator />
+        </main>
       </div>
     </>
   );
